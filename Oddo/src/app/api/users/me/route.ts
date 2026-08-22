@@ -54,3 +54,15 @@ export const PATCH = withErrorHandler(async (request: NextRequest) => {
 
   return apiSuccess(profile)
 })
+
+export const DELETE = withErrorHandler(async (request: NextRequest) => {
+  const { userId } = await requireUser(request)
+
+  // Delete user from Prisma (cascades to trips, saved destinations, etc.)
+  await prisma.user.delete({
+    where: { id: userId },
+  })
+
+  return apiSuccess({ message: 'Account deleted successfully.' })
+})
+

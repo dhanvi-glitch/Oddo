@@ -394,7 +394,7 @@ export function DayCard({
               </div>
             ) : (
               availableCities.map((city) => {
-                const isSelected = day.cityId === city.id || day.city?.id === city.id
+                const isSelected = (day.city?.id || day.cityId) === city.id
                 return (
                   <button
                     key={city.id}

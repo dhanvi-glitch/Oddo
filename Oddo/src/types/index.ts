@@ -118,6 +118,7 @@ export type ItineraryDay = {
   tripId: string
   dayNumber: number
   date: string         // "YYYY-MM-DD"
+  cityId?: string | null
   city: City | null
   notes: string | null
   items: ItineraryItem[]
@@ -171,6 +172,14 @@ export type TripShare = {
   isActive: boolean
   createdAt: string
   expiresAt: string | null
+}
+
+export type SavedDestination = {
+  id: string
+  userId: string
+  cityId: string
+  city: City
+  createdAt: string
 }
 
 export type PublicTripView = {

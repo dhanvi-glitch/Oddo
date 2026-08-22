@@ -2,10 +2,11 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { MapPin, Globe, Compass, Plus, ArrowRight } from 'lucide-react'
+import { MapPin, Globe, Compass, Plus, ArrowRight, Bookmark } from 'lucide-react'
 import type { City } from '@/types'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
+import { useSavedDestinations } from '@/hooks/useSavedDestinations'
 
 export interface CityCardProps {
   city: City
@@ -26,6 +27,18 @@ function getCountryFlag(countryCode?: string | null): string {
 export function CityCard({ city, onAddToTrip, className = '' }: CityCardProps) {
   const [imageError, setImageError] = React.useState(false)
   const flag = getCountryFlag(city.countryCode)
+  const { isSaved, save, remove } = useSavedDestinations()
+  const saved = isSaved(city.id)
+
+  const handleToggleBookmark = async (e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (saved) {
+      await remove(city.id)
+    } else {
+      await save(city.id)
+    }
+  }
 
   return (
     <Card
@@ -54,19 +67,34 @@ export function CityCard({ city, onAddToTrip, className = '' }: CityCardProps) {
         {/* Gradient overlay */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
 
-        {/* Top Badges */}
-        <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
+        {/* Top Badges & Bookmark Action */}
+        <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-auto">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-black/50 text-white backdrop-blur-md border border-white/10 shadow-sm">
             <span className="text-sm leading-none">{flag}</span>
             <span>{city.countryCode}</span>
           </span>
 
-          {city.timezone && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/90 text-slate-800 backdrop-blur-md shadow-sm">
-              <Globe className="h-3 w-3 text-primary-600" />
-              {city.timezone.split('/')[1]?.replace('_', ' ') || city.timezone}
-            </span>
-          )}
+          <div className="flex items-center gap-1.5">
+            {city.timezone && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-white/90 text-slate-800 backdrop-blur-md shadow-sm">
+                <Globe className="h-3 w-3 text-primary-600" />
+                {city.timezone.split('/')[1]?.replace('_', ' ') || city.timezone}
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={handleToggleBookmark}
+              className={`p-1.5 rounded-full backdrop-blur-md transition-colors ${
+                saved
+                  ? 'bg-amber-500 text-white shadow-xs'
+                  : 'bg-black/40 text-white hover:bg-black/60 border border-white/20'
+              }`}
+              title={saved ? 'Remove Bookmark' : 'Bookmark Destination'}
+            >
+              <Bookmark className={`h-3.5 w-3.5 ${saved ? 'fill-current' : ''}`} />
+            </button>
+          </div>
         </div>
 
         {/* Bottom City Name on Image */}

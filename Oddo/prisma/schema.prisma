@@ -29,7 +29,8 @@ model User {
   createdAt         DateTime @default(now()) @map("created_at")
   updatedAt         DateTime @updatedAt @map("updated_at")
 
-  trips Trip[]
+  trips             Trip[]
+  savedDestinations SavedDestination[]
 
   @@map("users")
 }
@@ -48,8 +49,9 @@ model City {
   timezone    String?
   createdAt   DateTime @default(now()) @map("created_at")
 
-  activities    Activity[]
-  itineraryDays ItineraryDay[]
+  activities        Activity[]
+  itineraryDays     ItineraryDay[]
+  savedDestinations SavedDestination[]
 
   @@map("cities")
 }
@@ -184,4 +186,18 @@ model TripShare {
   expiresAt  DateTime? @map("expires_at")
 
   @@map("trip_shares")
+}
+
+// ─── SavedDestination ────────────────────────────────────────
+// User's bookmarked or saved destination cities.
+model SavedDestination {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cityId    String   @map("city_id")
+  city      City     @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([userId, cityId])
+  @@map("saved_destinations")
 }
