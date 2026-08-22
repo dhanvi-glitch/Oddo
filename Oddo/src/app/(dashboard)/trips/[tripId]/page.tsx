@@ -6,7 +6,7 @@
 // Owner: Dhruv (Itinerary + UI/UX + QA Developer)
 // ============================================================
 
-import React, { useState } from 'react'
+import React, { useState, Suspense } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import useSWR from 'swr'
 import Link from 'next/link'
@@ -55,7 +55,7 @@ const fetchTrip = async (url: string) => {
   return json.data
 }
 
-export default function TripDetailPage() {
+function TripDetailContent() {
   const params = useParams()
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -491,5 +491,19 @@ export default function TripDetailPage() {
         </div>
       </Modal>
     </div>
+  )
+}
+
+export default function TripDetailPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-[60vh] flex flex-col items-center justify-center">
+          <Spinner size="lg" label="Loading trip adventure..." />
+        </div>
+      }
+    >
+      <TripDetailContent />
+    </Suspense>
   )
 }

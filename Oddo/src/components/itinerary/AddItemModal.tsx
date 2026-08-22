@@ -128,9 +128,10 @@ export function AddItemModal({
         const catParam = selectedCategoryFilter !== 'ALL' ? `&category=${selectedCategoryFilter}` : ''
         const qParam = searchQuery ? `&q=${encodeURIComponent(searchQuery)}` : ''
 
+        const targetCityId = day?.city?.id || day?.cityId
         let url = `/api/activities?limit=30${catParam}${qParam}`
-        if (day?.cityId) {
-          url = `/api/cities/${day.cityId}/activities?limit=30${catParam}${qParam}`
+        if (targetCityId) {
+          url = `/api/cities/${targetCityId}/activities?limit=30${catParam}${qParam}`
         }
 
         const res = await fetch(url)
@@ -147,7 +148,7 @@ export function AddItemModal({
 
     const timer = setTimeout(fetchActivities, 250)
     return () => clearTimeout(timer)
-  }, [isOpen, activeTab, searchQuery, selectedCategoryFilter, day?.cityId])
+  }, [isOpen, activeTab, searchQuery, selectedCategoryFilter, day?.city?.id, day?.cityId])
 
   // Pre-fill form from selected activity
   const handleSelectActivity = (act: Activity) => {

@@ -159,7 +159,12 @@ export function withErrorHandler<T = any>(
   ): Promise<NextResponse> => {
     try {
       return await handler(request, (context ?? { params: {} as T }) as { params: T })
-    } catch (error) {
+    } catch (error: any) {
+      // Allow Next.js dynamic server usage error to propagate for proper dynamic route detection
+      if (error?.digest === 'DYNAMIC_SERVER_USAGE' || error?.message?.includes('DYNAMIC_SERVER_USAGE')) {
+        throw error
+      }
+
       if (error instanceof ApiError) {
         return NextResponse.json(
           { data: null, error: error.message },
