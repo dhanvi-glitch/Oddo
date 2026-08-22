@@ -1,16 +1,13 @@
 // ============================================================
-// Auth / Authorization Helpers
+// Auth / Authorization Helpers (SQLite Local Mode)
 // Owner: Yaksh
-// ============================================================
-// All Route Handlers MUST use these helpers.
-// Never trust userId from the request body.
-// Always derive userId from the validated Supabase session.
 // ============================================================
 
 import { NextRequest, NextResponse } from 'next/server'
-import { createSupabaseServerClient } from '@/lib/supabase/server'
+import { cookies } from 'next/headers'
 import { prisma } from '@/lib/prisma'
 import type { UserProfile } from '@/types'
+import { scryptSync, randomBytes, timingSafeEqual } from 'crypto'
 
 // ─── Custom Error Classes ─────────────────────────────────────
 
@@ -24,42 +21,93 @@ export class ApiError extends Error {
   }
 }
 
-// ─── Core Auth Helper ─────────────────────────────────────────
+// ─── Native Crypto Password Hashing ───────────────────────────
 
-/**
- * Validates the Supabase session from cookies.
- * Returns the authenticated userId (UUID string).
- *
- * Throws ApiError(401) if:
- *   - No session cookie present
- *   - Session is expired or invalid
- *
- * Usage in Route Handlers:
- *   const { userId } = await requireAuth(request)
- */
+export function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString('hex')
+  const hash = scryptSync(password, salt, 64).toString('hex')
+  return `${salt}:${hash}`
+}
+
+export function verifyPassword(password: string, storedHash: string): boolean {
+  const parts = storedHash.split(':')
+  if (parts.length !== 2) return false
+  const [salt, hash] = parts
+  const verifyHash = scryptSync(password, salt, 64).toString('hex')
+  return timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(verifyHash, 'hex'))
+}
+
+// ─── Session Management ───────────────────────────────────────
+
+const COOKIE_NAME = 'gt_session'
+const SESSION_EXPIRY_DAYS = 7
+
+export async function createSession(userId: string): Promise<string> {
+  const token = randomBytes(32).toString('hex')
+  const expiresAt = new Date()
+  expiresAt.setDate(expiresAt.getDate() + SESSION_EXPIRY_DAYS)
+
+  await prisma.session.create({
+    data: {
+      token,
+      userId,
+      expiresAt,
+    },
+  })
+
+  const cookieStore = await cookies()
+  cookieStore.set(COOKIE_NAME, token, {
+    httpOnly: true,
+    expires: expiresAt,
+    path: '/',
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+  })
+
+  return token
+}
+
+export async function destroySession(): Promise<void> {
+  const cookieStore = await cookies()
+  const tokenCookie = cookieStore.get(COOKIE_NAME)
+
+  if (tokenCookie?.value) {
+    await prisma.session.deleteMany({
+      where: { token: tokenCookie.value },
+    })
+  }
+
+  cookieStore.delete(COOKIE_NAME)
+}
+
+// ─── Core Auth Helpers for APIs ────────────────────────────────
+
 export async function requireAuth(
   _request: NextRequest
 ): Promise<{ userId: string }> {
-  const supabase = await createSupabaseServerClient()
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser()
+  const cookieStore = await cookies()
+  const tokenCookie = cookieStore.get(COOKIE_NAME)
 
-  if (error || !user) {
+  if (!tokenCookie?.value) {
     throw new ApiError(401, 'Authentication required. Please log in.')
   }
 
-  return { userId: user.id }
+  const session = await prisma.session.findUnique({
+    where: { token: tokenCookie.value },
+    include: { user: true },
+  })
+
+  if (!session || session.expiresAt < new Date()) {
+    if (session) {
+      await prisma.session.delete({ where: { id: session.id } })
+    }
+    cookieStore.delete(COOKIE_NAME)
+    throw new ApiError(401, 'Session has expired or is invalid. Please log in again.')
+  }
+
+  return { userId: session.userId }
 }
 
-/**
- * Like requireAuth, but also fetches the full user profile from
- * the Prisma `users` table and returns it.
- *
- * Throws ApiError(401) if unauthenticated.
- * Throws ApiError(404) if user profile doesn't exist in DB.
- */
 export async function requireUser(
   request: NextRequest
 ): Promise<{ userId: string; user: UserProfile }> {
@@ -87,16 +135,6 @@ export async function requireUser(
   return { userId, user }
 }
 
-/**
- * Verifies that the authenticated user owns the given trip.
- *
- * Throws ApiError(401) if unauthenticated.
- * Throws ApiError(404) if trip not found.
- * Throws ApiError(403) if user is not the trip owner.
- *
- * Usage:
- *   await requireTripOwnership(request, tripId)
- */
 export async function requireTripOwnership(
   request: NextRequest,
   tripId: string
@@ -119,12 +157,6 @@ export async function requireTripOwnership(
   return { userId }
 }
 
-/**
- * Verifies the user is an admin.
- *
- * Throws ApiError(401) if unauthenticated.
- * Throws ApiError(403) if not an admin.
- */
 export async function requireAdmin(
   request: NextRequest
 ): Promise<{ userId: string }> {
@@ -139,17 +171,6 @@ export async function requireAdmin(
 
 // ─── API Response Helpers ─────────────────────────────────────
 
-/**
- * Wraps a Route Handler to catch ApiError and unknown errors,
- * returning the correct HTTP status and JSON envelope.
- *
- * Usage:
- *   export const GET = withErrorHandler(async (request, { params }) => {
- *     const { userId } = await requireAuth(request)
- *     ...
- *     return apiSuccess(data)
- *   })
- */
 export function withErrorHandler<T = any>(
   handler: (request: NextRequest, context: { params: T }) => Promise<NextResponse>
 ) {
@@ -160,7 +181,6 @@ export function withErrorHandler<T = any>(
     try {
       return await handler(request, (context ?? { params: {} as T }) as { params: T })
     } catch (error: any) {
-      // Allow Next.js dynamic server usage error to propagate for proper dynamic route detection
       if (error?.digest === 'DYNAMIC_SERVER_USAGE' || error?.message?.includes('DYNAMIC_SERVER_USAGE')) {
         throw error
       }
@@ -181,16 +201,10 @@ export function withErrorHandler<T = any>(
   }
 }
 
-/**
- * Returns a successful API response with the standard envelope.
- */
 export function apiSuccess<T>(data: T, status = 200): NextResponse {
   return NextResponse.json({ data, error: null }, { status })
 }
 
-/**
- * Returns an error API response with the standard envelope.
- */
 export function apiError(message: string, status = 400): NextResponse {
   return NextResponse.json({ data: null, error: message }, { status })
 }

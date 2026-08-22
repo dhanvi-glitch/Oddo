@@ -20,7 +20,7 @@ import type { BudgetItem } from '@/types'
 
 function serializeBudgetItem(item: {
   id: string; tripId: string; itineraryItemId: string | null
-  category: string; label: string; amount: object; currency: string
+  category: string; label: string; amount: number; currency: string
   isPaid: boolean; paidAt: Date | null; createdAt: Date
 }): BudgetItem {
   return {

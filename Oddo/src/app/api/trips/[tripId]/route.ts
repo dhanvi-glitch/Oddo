@@ -20,7 +20,7 @@ import type { Trip } from '@/types'
 function serializeTrip(trip: {
   id: string; userId: string; title: string; description: string | null
   coverImageUrl: string | null; status: string; startDate: Date; endDate: Date
-  totalBudget: object | null; currency: string; createdAt: Date; updatedAt: Date
+  totalBudget: number | null; currency: string; createdAt: Date; updatedAt: Date
 }): Trip {
   return {
     id: trip.id, userId: trip.userId, title: trip.title,

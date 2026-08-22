@@ -26,8 +26,8 @@ function serializeCity(city: {
   countryCode: string
   description: string | null
   imageUrl: string | null
-  latitude: object | null
-  longitude: object | null
+  latitude: number | null
+  longitude: number | null
   timezone: string | null
 }): City {
   return {

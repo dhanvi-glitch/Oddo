@@ -1,9 +1,6 @@
 // ============================================================
-// GlobeTrotter — Prisma Schema
+// GlobeTrotter — Prisma Schema (SQLite Local Mode)
 // Owner: Yaksh (Technical Lead)
-// ============================================================
-// DO NOT MODIFY without team agreement.
-// All models match the Master Specification exactly.
 // ============================================================
 
 generator client {
@@ -11,13 +8,11 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
 }
 
 // ─── User ────────────────────────────────────────────────────
-// Mirrors Supabase Auth user. Created via DB trigger on signup.
 model User {
   id                String   @id @default(uuid())
   email             String   @unique
@@ -26,17 +21,43 @@ model User {
   bio               String?
   preferredCurrency String   @default("USD") @map("preferred_currency")
   isAdmin           Boolean  @default(false) @map("is_admin")
+  passwordHash      String   @map("password_hash")
   createdAt         DateTime @default(now()) @map("created_at")
   updatedAt         DateTime @updatedAt @map("updated_at")
 
   trips             Trip[]
   savedDestinations SavedDestination[]
+  sessions          Session[]
+  resetTokens       PasswordResetToken[]
 
   @@map("users")
 }
 
+// ─── Session ─────────────────────────────────────────────────
+model Session {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("sessions")
+}
+
+// ─── Password Reset Token ────────────────────────────────────
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("password_reset_tokens")
+}
+
 // ─── City ────────────────────────────────────────────────────
-// Seeded by Yaksh. Read-only for normal users.
 model City {
   id          String   @id @default(uuid())
   name        String
@@ -44,8 +65,8 @@ model City {
   countryCode String   @map("country_code")
   description String?
   imageUrl    String?  @map("image_url")
-  latitude    Decimal? @db.Decimal(10, 7)
-  longitude   Decimal? @db.Decimal(10, 7)
+  latitude    Float?
+  longitude   Float?
   timezone    String?
   createdAt   DateTime @default(now()) @map("created_at")
 
@@ -57,21 +78,19 @@ model City {
 }
 
 // ─── Activity ────────────────────────────────────────────────
-// Seeded by Yaksh. Linked to a City.
 model Activity {
   id              String   @id @default(uuid())
   cityId          String   @map("city_id")
-  city            City     @relation(fields: [cityId], references: [id])
+  city            City     @relation(fields: [cityId], references: [id], onDelete: Cascade)
   name            String
   description     String?
   category        String   @default("OTHER")
-  // ActivityCategory: SIGHTSEEING | FOOD | ADVENTURE | CULTURE | SHOPPING | WELLNESS | TRANSPORT | OTHER
   durationMinutes Int?     @map("duration_minutes")
-  estimatedCost   Decimal? @map("estimated_cost") @db.Decimal(10, 2)
+  estimatedCost   Float?   @map("estimated_cost")
   currency        String   @default("USD")
   imageUrl        String?  @map("image_url")
   address         String?
-  rating          Decimal? @db.Decimal(3, 2)
+  rating          Float?
   createdAt       DateTime @default(now()) @map("created_at")
 
   itineraryItems ItineraryItem[]
@@ -80,19 +99,17 @@ model Activity {
 }
 
 // ─── Trip ────────────────────────────────────────────────────
-// A user's planned trip. Owns days, budget, and share tokens.
 model Trip {
   id            String   @id @default(uuid())
   userId        String   @map("user_id")
-  user          User     @relation(fields: [userId], references: [id])
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   title         String
   description   String?
   coverImageUrl String?  @map("cover_image_url")
   status        String   @default("DRAFT")
-  // TripStatus: DRAFT | PLANNED | ONGOING | COMPLETED | CANCELLED
-  startDate     DateTime @map("start_date") @db.Date
-  endDate       DateTime @map("end_date") @db.Date
-  totalBudget   Decimal? @map("total_budget") @db.Decimal(10, 2)
+  startDate     DateTime @map("start_date")
+  endDate       DateTime @map("end_date")
+  totalBudget   Float?   @map("total_budget")
   currency      String   @default("USD")
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
@@ -105,16 +122,14 @@ model Trip {
 }
 
 // ─── ItineraryDay ────────────────────────────────────────────
-// One day within a trip. Auto-generated when trip is created.
-// dayNumber is 1-indexed. date = trip.startDate + (dayNumber - 1) days.
 model ItineraryDay {
   id        String   @id @default(uuid())
   tripId    String   @map("trip_id")
   trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
   cityId    String?  @map("city_id")
-  city      City?    @relation(fields: [cityId], references: [id])
+  city      City?    @relation(fields: [cityId], references: [id], onDelete: SetNull)
   dayNumber Int      @map("day_number")
-  date      DateTime @db.Date
+  date      DateTime
   notes     String?
   createdAt DateTime @default(now()) @map("created_at")
 
@@ -125,22 +140,19 @@ model ItineraryDay {
 }
 
 // ─── ItineraryItem ───────────────────────────────────────────
-// An activity or custom event within a specific day.
-// Can be linked to a seeded Activity, or be a freeform custom item.
 model ItineraryItem {
   id              String       @id @default(uuid())
   dayId           String       @map("day_id")
   day             ItineraryDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
   activityId      String?      @map("activity_id")
-  activity        Activity?    @relation(fields: [activityId], references: [id])
+  activity        Activity?    @relation(fields: [activityId], references: [id], onDelete: SetNull)
   title           String
   description     String?
   category        String       @default("OTHER")
-  // Stored as "HH:MM" 24-hour strings
   startTime       String?      @map("start_time")
   endTime         String?      @map("end_time")
   durationMinutes Int?         @map("duration_minutes")
-  estimatedCost   Decimal?     @map("estimated_cost") @db.Decimal(10, 2)
+  estimatedCost   Float?       @map("estimated_cost")
   currency        String       @default("USD")
   sortOrder       Int          @default(0) @map("sort_order")
   notes           String?
@@ -153,18 +165,15 @@ model ItineraryItem {
 }
 
 // ─── BudgetItem ──────────────────────────────────────────────
-// An expense within a trip. May be linked to an ItineraryItem
-// (auto-created) or standalone (user-created manually).
 model BudgetItem {
   id                String         @id @default(uuid())
   tripId            String         @map("trip_id")
   trip              Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
   itineraryItemId   String?        @unique @map("itinerary_item_id")
-  itineraryItem     ItineraryItem? @relation(fields: [itineraryItemId], references: [id])
+  itineraryItem     ItineraryItem? @relation(fields: [itineraryItemId], references: [id], onDelete: Cascade)
   category          String
-  // BudgetCategory: ACCOMMODATION | TRANSPORT | FOOD | ACTIVITY | SHOPPING | OTHER
   label             String
-  amount            Decimal        @db.Decimal(10, 2)
+  amount            Float
   currency          String         @default("USD")
   isPaid            Boolean        @default(false) @map("is_paid")
   paidAt            DateTime?      @map("paid_at")
@@ -174,8 +183,6 @@ model BudgetItem {
 }
 
 // ─── TripShare ───────────────────────────────────────────────
-// Public sharing token for a trip. One active token per trip.
-// The public URL is: {APP_URL}/share/{shareToken}
 model TripShare {
   id         String    @id @default(uuid())
   tripId     String    @map("trip_id")
@@ -189,7 +196,6 @@ model TripShare {
 }
 
 // ─── SavedDestination ────────────────────────────────────────
-// User's bookmarked or saved destination cities.
 model SavedDestination {
   id        String   @id @default(uuid())
   userId    String   @map("user_id")

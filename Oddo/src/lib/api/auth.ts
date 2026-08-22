@@ -1,67 +1,55 @@
 // ============================================================
-// Auth API Service
+// Auth API Service (Local Client Mode)
 // Owner: Yaksh
 // ============================================================
-// Supabase client-side authentication wrappers
-// ============================================================
 
-import { createSupabaseBrowserClient } from '@/lib/supabase/client'
+import { apiClient } from './client'
 import type { SignUpInput, SignInInput } from '@/lib/validation/user.schema'
+import type { ApiResponse } from '@/types'
 
 export async function signUpUser(input: SignUpInput) {
-  const supabase = createSupabaseBrowserClient()
-  const { data, error } = await supabase.auth.signUp({
-    email: input.email,
-    password: input.password,
-    options: {
-      data: {
-        full_name: input.fullName,
-      },
-    },
+  return apiClient<{ user: any }>('/api/auth/signup', {
+    method: 'POST',
+    body: JSON.stringify(input),
   })
-
-  if (error) throw error
-  return data
 }
 
 export async function signInUser(input: SignInInput) {
-  const supabase = createSupabaseBrowserClient()
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: input.email,
-    password: input.password,
+  return apiClient<{ user: any }>('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(input),
   })
-
-  if (error) throw error
-  return data
 }
 
 export async function signOutUser() {
-  const supabase = createSupabaseBrowserClient()
-  const { error } = await supabase.auth.signOut()
-  if (error) throw error
+  return apiClient<void>('/api/auth/logout', {
+    method: 'POST',
+  })
 }
 
 export async function resetPasswordForEmail(email: string) {
-  const supabase = createSupabaseBrowserClient()
-  const redirectTo = `${window.location.origin}/login?reset=success`
-  const { data, error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo,
+  return apiClient<{ resetUrl: string }>('/api/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
   })
-
-  if (error) throw error
-  return data
 }
 
 export async function getCurrentSession() {
-  const supabase = createSupabaseBrowserClient()
-  const { data, error } = await supabase.auth.getSession()
-  if (error) throw error
-  return data.session
+  try {
+    return await apiClient<{ user: any }>('/api/users/me', {
+      method: 'GET',
+    })
+  } catch {
+    return null
+  }
 }
 
 export async function getCurrentUser() {
-  const supabase = createSupabaseBrowserClient()
-  const { data, error } = await supabase.auth.getUser()
-  if (error) throw error
-  return data.user
+  try {
+    return await apiClient<any>('/api/users/me', {
+      method: 'GET',
+    })
+  } catch {
+    return null
+  }
 }

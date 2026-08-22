@@ -17,10 +17,10 @@ import type { ItineraryItem } from '@/types'
 
 function serializeItem(item: {
   id: string; dayId: string; activityId: string | null
-  activity?: { id: string; name: string; rating: object | null } | null
+  activity?: { id: string; name: string; rating: number | null } | null
   title: string; description: string | null; category: string
   startTime: string | null; endTime: string | null
-  durationMinutes: number | null; estimatedCost: object | null
+  durationMinutes: number | null; estimatedCost: number | null
   currency: string; sortOrder: number; notes: string | null
 }): ItineraryItem {
   return {

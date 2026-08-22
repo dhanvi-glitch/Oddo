@@ -11,8 +11,8 @@ import type { Activity } from '@/types'
 
 function serializeActivity(a: {
   id: string; cityId: string; name: string; description: string | null
-  category: string; durationMinutes: number | null; estimatedCost: object | null
-  currency: string; imageUrl: string | null; address: string | null; rating: object | null
+  category: string; durationMinutes: number | null; estimatedCost: number | null
+  currency: string; imageUrl: string | null; address: string | null; rating: number | null
 }): Activity {
   return {
     id: a.id, cityId: a.cityId, name: a.name, description: a.description,
@@ -50,8 +50,8 @@ export const GET = withErrorHandler(
     const where = {
       cityId: params.cityId,
       ...(q ? { OR: [
-        { name: { contains: q, mode: 'insensitive' as const } },
-        { description: { contains: q, mode: 'insensitive' as const } },
+        { name: { contains: q } },
+        { description: { contains: q } },
       ]} : {}),
       ...(category ? { category } : {}),
     }

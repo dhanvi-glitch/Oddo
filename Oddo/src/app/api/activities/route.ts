@@ -28,8 +28,8 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
 
   const where = {
     ...(q ? { OR: [
-      { name: { contains: q, mode: 'insensitive' as const } },
-      { description: { contains: q, mode: 'insensitive' as const } },
+      { name: { contains: q } },
+      { description: { contains: q } },
     ]} : {}),
     ...(cityId ? { cityId } : {}),
     ...(category ? { category } : {}),

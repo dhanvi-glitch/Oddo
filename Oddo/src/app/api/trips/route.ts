@@ -25,7 +25,7 @@ function serializeTrip(trip: {
   status: string
   startDate: Date
   endDate: Date
-  totalBudget: object | null
+  totalBudget: number | null
   currency: string
   createdAt: Date
   updatedAt: Date

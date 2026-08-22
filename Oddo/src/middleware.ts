@@ -1,5 +1,5 @@
 // ============================================================
-// Next.js Middleware — Route Protection
+// Next.js Middleware — Route Protection (Local Cookie Mode)
 // Owner: Yaksh
 // ============================================================
 // Protected routes: /(dashboard)/**, /admin/**
@@ -7,41 +7,12 @@
 // ============================================================
 
 import { NextRequest, NextResponse } from 'next/server'
-import { createServerClient } from '@supabase/ssr'
-import type { CookieOptions } from '@supabase/ssr'
 
-export async function middleware(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request })
-
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll()
-        },
-        setAll(cookiesToSet: { name: string; value: string; options?: CookieOptions }[]) {
-          cookiesToSet.forEach(({ name, value }) =>
-            request.cookies.set(name, value)
-          )
-          supabaseResponse = NextResponse.next({ request })
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
-          )
-        },
-      },
-    }
-  )
-
-  // Refresh session — required for @supabase/ssr
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
+export function middleware(request: NextRequest) {
+  const sessionToken = request.cookies.get('gt_session')?.value
   const { pathname } = request.nextUrl
 
-  // ── Redirect unauthenticated users to login ──────────────────
+  // ── Protected Routes Check ───────────────────────────────────
   const isProtectedRoute =
     pathname.startsWith('/dashboard') ||
     pathname.startsWith('/trips') ||
@@ -49,24 +20,23 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith('/profile') ||
     pathname.startsWith('/admin')
 
-  if (isProtectedRoute && !user) {
+  if (isProtectedRoute && !sessionToken) {
     const loginUrl = request.nextUrl.clone()
     loginUrl.pathname = '/login'
     loginUrl.searchParams.set('redirectTo', pathname)
     return NextResponse.redirect(loginUrl)
   }
 
-  // ── Redirect authenticated users away from auth pages ────────
-  const isAuthRoute =
-    pathname === '/login' || pathname === '/signup'
+  // ── Auth Pages Check (Redirect logged-in users to dashboard) ─
+  const isAuthRoute = pathname === '/login' || pathname === '/signup'
 
-  if (isAuthRoute && user) {
+  if (isAuthRoute && sessionToken) {
     const dashboardUrl = request.nextUrl.clone()
     dashboardUrl.pathname = '/dashboard'
     return NextResponse.redirect(dashboardUrl)
   }
 
-  return supabaseResponse
+  return NextResponse.next()
 }
 
 export const config = {

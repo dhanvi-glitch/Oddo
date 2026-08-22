@@ -12,7 +12,7 @@ import type { City } from '@/types'
 function serializeCity(city: {
   id: string; name: string; country: string; countryCode: string
   description: string | null; imageUrl: string | null
-  latitude: object | null; longitude: object | null; timezone: string | null
+  latitude: number | null; longitude: number | null; timezone: string | null
 }): City {
   return {
     id: city.id, name: city.name, country: city.country,
@@ -31,7 +31,7 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
   const queryResult = citySearchSchema.safeParse({
     q: searchParams.get('q') ?? undefined,
     country: searchParams.get('country') ?? undefined,
-    limit: searchParams.get('limit') ?? undefined,
+    limit: searchParams.get('limit') ? parseInt(searchParams.get('limit')!) : undefined,
     cursor: searchParams.get('cursor') ?? undefined,
   })
   if (!queryResult.success) {
@@ -42,8 +42,8 @@ export const GET = withErrorHandler(async (request: NextRequest) => {
 
   const where = {
     ...(q ? { OR: [
-      { name: { contains: q, mode: 'insensitive' as const } },
-      { country: { contains: q, mode: 'insensitive' as const } },
+      { name: { contains: q } },
+      { country: { contains: q } },
     ]} : {}),
     ...(country ? { countryCode: country } : {}),
   }

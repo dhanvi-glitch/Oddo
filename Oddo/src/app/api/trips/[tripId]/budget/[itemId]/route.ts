@@ -21,7 +21,7 @@ function serializeBudgetItem(item: {
   itineraryItemId: string | null
   category: string
   label: string
-  amount: object
+  amount: number
   currency: string
   isPaid: boolean
   paidAt: Date | null

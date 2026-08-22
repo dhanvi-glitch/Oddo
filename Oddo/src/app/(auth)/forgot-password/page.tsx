@@ -20,6 +20,7 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [serverError, setServerError] = useState<string | null>(null)
+  const [resetUrl, setResetUrl] = useState<string | null>(null)
   const [isSuccess, setIsSuccess] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
 
@@ -37,7 +38,10 @@ export default function ForgotPasswordPage() {
     setIsLoading(true)
 
     try {
-      await forgotPassword(email.trim())
+      const data = await forgotPassword(email.trim())
+      if (data && 'resetUrl' in data) {
+        setResetUrl(data.resetUrl as string)
+      }
       setIsSuccess(true)
     } catch (err: any) {
       setServerError(err.message || 'Failed to send reset link. Please try again.')
@@ -74,6 +78,14 @@ export default function ForgotPasswordPage() {
               <p className="text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">
                 We sent a password recovery link to <span className="font-bold text-slate-700">{email}</span>.
               </p>
+              {resetUrl && (
+                <div className="mt-4 p-3 bg-slate-100 rounded-2xl border border-slate-200 text-left">
+                  <p className="text-[11px] font-semibold text-slate-500 mb-1">Local Demo Mode Reset URL:</p>
+                  <Link href={resetUrl} className="text-xs text-primary-600 font-bold break-all hover:underline">
+                    {resetUrl}
+                  </Link>
+                </div>
+              )}
               <div className="pt-2">
                 <Link href="/login">
                   <Button variant="secondary" className="w-full text-xs font-bold">
