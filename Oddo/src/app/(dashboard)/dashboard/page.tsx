@@ -39,7 +39,7 @@ export default function DashboardPage() {
   const { trips, isLoading: isLoadingTrips } = useTrips()
   const { savedDestinations, isLoading: isLoadingSaved } = useSavedDestinations()
 
-  const displayName = profile?.fullName || user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Traveler'
+  const displayName = profile?.fullName || user?.fullName || user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Traveler'
 
   // Computed metrics
   const totalTrips = trips.length
