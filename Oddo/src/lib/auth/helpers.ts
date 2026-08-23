@@ -39,8 +39,8 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 
 // ─── Session Management ───────────────────────────────────────
 
-const COOKIE_NAME = 'gt_session'
-const SESSION_EXPIRY_DAYS = 7
+export const COOKIE_NAME = 'gt_session'
+export const SESSION_EXPIRY_DAYS = 7
 
 export async function createSession(userId: string): Promise<string> {
   const token = randomBytes(32).toString('hex')
@@ -55,45 +55,64 @@ export async function createSession(userId: string): Promise<string> {
     },
   })
 
-  const cookieStore = await cookies()
-  cookieStore.set(COOKIE_NAME, token, {
-    httpOnly: true,
-    expires: expiresAt,
-    path: '/',
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
-  })
+  try {
+    const cookieStore = await cookies()
+    cookieStore.set(COOKIE_NAME, token, {
+      httpOnly: true,
+      expires: expiresAt,
+      path: '/',
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+    })
+  } catch {
+    // If called outside Next.js request scope, cookie can still be attached to response
+  }
 
   return token
 }
 
-export async function destroySession(): Promise<void> {
-  const cookieStore = await cookies()
-  const tokenCookie = cookieStore.get(COOKIE_NAME)
+export async function destroySession(request?: NextRequest): Promise<void> {
+  let token = request?.cookies.get(COOKIE_NAME)?.value
 
-  if (tokenCookie?.value) {
-    await prisma.session.deleteMany({
-      where: { token: tokenCookie.value },
-    })
+  if (!token) {
+    try {
+      const cookieStore = await cookies()
+      token = cookieStore.get(COOKIE_NAME)?.value
+      cookieStore.delete(COOKIE_NAME)
+    } catch {
+      // ignore outside request scope
+    }
   }
 
-  cookieStore.delete(COOKIE_NAME)
+  if (token) {
+    await prisma.session.deleteMany({
+      where: { token },
+    })
+  }
 }
 
 // ─── Core Auth Helpers for APIs ────────────────────────────────
 
 export async function requireAuth(
-  _request: NextRequest
+  request: NextRequest
 ): Promise<{ userId: string }> {
-  const cookieStore = await cookies()
-  const tokenCookie = cookieStore.get(COOKIE_NAME)
+  let token = request.cookies.get(COOKIE_NAME)?.value
 
-  if (!tokenCookie?.value) {
+  if (!token) {
+    try {
+      const cookieStore = await cookies()
+      token = cookieStore.get(COOKIE_NAME)?.value
+    } catch {
+      // ignore
+    }
+  }
+
+  if (!token) {
     throw new ApiError(401, 'Authentication required. Please log in.')
   }
 
   const session = await prisma.session.findUnique({
-    where: { token: tokenCookie.value },
+    where: { token },
     include: { user: true },
   })
 
@@ -101,7 +120,6 @@ export async function requireAuth(
     if (session) {
       await prisma.session.delete({ where: { id: session.id } })
     }
-    cookieStore.delete(COOKIE_NAME)
     throw new ApiError(401, 'Session has expired or is invalid. Please log in again.')
   }
 

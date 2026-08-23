@@ -12,6 +12,8 @@ import {
   withErrorHandler,
   apiSuccess,
   ApiError,
+  COOKIE_NAME,
+  SESSION_EXPIRY_DAYS,
 } from '@/lib/auth/helpers'
 import { signInSchema } from '@/lib/validation/user.schema'
 
@@ -34,13 +36,26 @@ export const POST = withErrorHandler(async (request: NextRequest) => {
   }
 
   // Create session and set cookie
-  await createSession(user.id)
+  const token = await createSession(user.id)
 
-  return apiSuccess({
+  const response = apiSuccess({
     user: {
       id: user.id,
       email: user.email,
       fullName: user.fullName,
     },
   })
+
+  const expiresAt = new Date()
+  expiresAt.setDate(expiresAt.getDate() + SESSION_EXPIRY_DAYS)
+
+  response.cookies.set(COOKIE_NAME, token, {
+    httpOnly: true,
+    expires: expiresAt,
+    path: '/',
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+  })
+
+  return response
 })

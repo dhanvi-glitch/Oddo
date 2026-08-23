@@ -13,7 +13,7 @@ const ACTIVITY_CATEGORIES = [
 const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/ // HH:MM 24-hour
 
 const baseItineraryItemSchema = z.object({
-  activityId: z.string().uuid().optional(),
+  activityId: z.string().optional().nullable(),
   title: z
     .string()
     .min(1, 'Item title is required')
@@ -60,7 +60,7 @@ export const createItineraryItemSchema = baseItineraryItemSchema.refine(
 export const updateItineraryItemSchema = baseItineraryItemSchema.partial()
 
 export const updateItineraryDaySchema = z.object({
-  cityId: z.string().uuid().optional().nullable(),
+  cityId: z.string().optional().nullable(),
   notes: z.string().max(500).optional().nullable(),
 })
 
