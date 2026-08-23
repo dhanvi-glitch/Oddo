@@ -52,6 +52,48 @@ export function useBudget(tripId: string | undefined | null) {
   }
 
   /**
+   * Update an existing budget expense item
+   */
+  const updateBudgetItem = async (
+    itemId: string,
+    updates: UpdateBudgetItemRequest
+  ): Promise<BudgetItem> => {
+    if (!tripId) throw new Error('Trip ID is required')
+
+    const res = await fetch(`/api/trips/${tripId}/budget/${itemId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updates),
+    })
+
+    const json: ApiResponse<BudgetItem> = await res.json()
+    if (!res.ok || json.error || !json.data) {
+      throw new Error(json.error || 'Failed to update budget item')
+    }
+
+    await mutate()
+    return json.data
+  }
+
+  /**
+   * Delete a budget expense item
+   */
+  const deleteBudgetItem = async (itemId: string): Promise<void> => {
+    if (!tripId) throw new Error('Trip ID is required')
+
+    const res = await fetch(`/api/trips/${tripId}/budget/${itemId}`, {
+      method: 'DELETE',
+    })
+
+    const json: ApiResponse<null> = await res.json()
+    if (!res.ok || json.error) {
+      throw new Error(json.error || 'Failed to delete budget item')
+    }
+
+    await mutate()
+  }
+
+  /**
    * Toggle paid status of a budget item
    */
   const togglePaidStatus = async (item: BudgetItem): Promise<void> => {
@@ -70,7 +112,6 @@ export function useBudget(tripId: string | undefined | null) {
       mutate({ ...data, items: updatedItems, totalPaid }, false)
     }
 
-    // Since Yaksh might implement PATCH /api/trips/[tripId]/budget/[itemId] or we try PATCH
     try {
       const res = await fetch(`/api/trips/${tripId}/budget/${item.id}`, {
         method: 'PATCH',
@@ -81,7 +122,6 @@ export function useBudget(tripId: string | undefined | null) {
         await mutate()
       }
     } catch {
-      // If endpoint is pending on Yaksh side, mutate retains cache or re-fetches
       await mutate()
     }
   }
@@ -94,6 +134,8 @@ export function useBudget(tripId: string | undefined | null) {
     error: error ? (error instanceof Error ? error.message : 'Error loading budget') : null,
     mutate,
     addBudgetItem,
+    updateBudgetItem,
+    deleteBudgetItem,
     togglePaidStatus,
   }
 }

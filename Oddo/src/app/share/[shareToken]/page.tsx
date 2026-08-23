@@ -7,7 +7,7 @@
 // ============================================================
 
 import React, { useState } from 'react'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import useSWR from 'swr'
 import Link from 'next/link'
 import {
@@ -24,11 +24,14 @@ import {
   ArrowRight,
   ExternalLink,
   ShieldCheck,
+  FolderPlus,
+  AlertCircle,
 } from 'lucide-react'
 import type { ApiResponse, PublicTripView } from '@/types'
 import { ItineraryView } from '@/components/itinerary/ItineraryView'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
+import { useAuth } from '@/hooks/useAuth'
 import { formatDisplayDate, tripDurationDays } from '@/lib/utils/date'
 
 const fetchPublicTrip = async (url: string) => {
@@ -42,6 +45,8 @@ const fetchPublicTrip = async (url: string) => {
 
 export default function PublicSharePage() {
   const params = useParams()
+  const router = useRouter()
+  const { user } = useAuth()
   const shareToken = typeof params?.shareToken === 'string' ? params.shareToken : ''
 
   const { data, error, isLoading } = useSWR(
@@ -51,12 +56,35 @@ export default function PublicSharePage() {
   )
 
   const [isCopied, setIsCopied] = useState(false)
+  const [isCopyingTrip, setIsCopyingTrip] = useState(false)
+  const [copyTripError, setCopyTripError] = useState<string | null>(null)
 
   const handleCopyLink = () => {
     if (typeof window !== 'undefined') {
       navigator.clipboard.writeText(window.location.href)
       setIsCopied(true)
       setTimeout(() => setIsCopied(false), 2500)
+    }
+  }
+
+  const handleCopyTrip = async () => {
+    if (!user) {
+      router.push(`/login?redirectTo=/share/${shareToken}`)
+      return
+    }
+    setIsCopyingTrip(true)
+    setCopyTripError(null)
+    try {
+      const res = await fetch(`/api/share/${shareToken}/copy`, { method: 'POST' })
+      const json = await res.json()
+      if (!res.ok || json.error || !json.data) {
+        throw new Error(json.error || 'Failed to copy trip')
+      }
+      router.push(`/trips/${json.data.id}/itinerary`)
+    } catch (err: any) {
+      setCopyTripError(err.message || 'Failed to copy trip to your account')
+    } finally {
+      setIsCopyingTrip(false)
     }
   }
 
@@ -145,12 +173,15 @@ export default function PublicSharePage() {
               )}
             </Button>
 
-            <Link href="/signup">
-              <Button size="sm" className="text-xs font-bold px-3.5 h-8">
-                <span>Plan Your Trip</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
-            </Link>
+            <Button
+              size="sm"
+              onClick={handleCopyTrip}
+              isLoading={isCopyingTrip}
+              className="text-xs font-bold px-3.5 h-8 bg-primary-600 hover:bg-primary-700 text-white shadow-xs"
+            >
+              <FolderPlus className="h-3.5 w-3.5 mr-1" />
+              <span>Copy to My Trips</span>
+            </Button>
           </div>
         </div>
       </header>
@@ -209,6 +240,13 @@ export default function PublicSharePage() {
 
       {/* Main Content Area */}
       <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
+        {copyTripError && (
+          <div className="p-4 bg-red-50 border border-red-200 rounded-2xl text-xs text-red-700 flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{copyTripError}</span>
+          </div>
+        )}
+
         {/* Share & Social Row */}
         <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -276,16 +314,19 @@ export default function PublicSharePage() {
           </h3>
 
           <p className="text-sm sm:text-base text-primary-100 max-w-xl mx-auto leading-relaxed">
-            Create your free account on GlobeTrotter to copy this trip, customize activities, track expenses, and build your dream adventure.
+            Copy this trip into your account to customize activities, track expenses, and adapt it for your own travel schedule.
           </p>
 
           <div className="pt-3 flex flex-wrap items-center justify-center gap-3">
-            <Link href="/signup">
-              <Button size="lg" className="bg-white text-slate-900 hover:bg-slate-100 font-bold shadow-lg">
-                <span>Start Planning Free</span>
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </Link>
+            <Button
+              size="lg"
+              onClick={handleCopyTrip}
+              isLoading={isCopyingTrip}
+              className="bg-white text-slate-900 hover:bg-slate-100 font-bold shadow-lg"
+            >
+              <FolderPlus className="h-4 w-4 mr-1.5 text-primary-600" />
+              <span>Copy This Trip to My Account</span>
+            </Button>
           </div>
         </div>
       </main>
